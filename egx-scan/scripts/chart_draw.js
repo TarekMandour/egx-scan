@@ -43,6 +43,20 @@ async function draw(spec){
   return n.length;
 }
 function clear(){const ch=chart();let k=0;for(const id of window.__egxd_ids.splice(0)){try{ch.removeEntity(id);k++;}catch(e){}}return k;}
-window.EGXD={draw,clear,version:'1'};
+// Trendlines strategy: res = EGXT.analyze(bars) (scripts/trendline_engine.js). Draws each active line (green rising support, red falling resistance) with a small
+// arrow at every touch, plus the safety line (orange dashed) when a break/retest signal exists. Not locked, tracked for clear(). Times in ms -> converted here.
+async function drawTrend(res,lastT){
+  const ch=chart(),n=[],S=res.signals||{},e=Math.floor(res.asof/1000);
+  for(const l of res.lines){const col=l.kind==='support'?C.sup:C.res;
+    n.push(await track(ch.createMultipointShape([{time:Math.floor(l.a[0]/1000),price:l.a[1]},{time:e,price:l.now}],{shape:'trend_line',lock:false,
+      text:(l.kind==='support'?'دعم صاعد ':'مقاومة هابطة ')+l.touches+' لمسات',overrides:{linecolor:col,linewidth:2,linestyle:0,showLabel:true,textcolor:col,fontsize:11,extendRight:false}})));
+    for(const q of l.pts)n.push(await track(ch.createShape({time:Math.floor(q[0]/1000),price:q[1]},{shape:'arrow_up',lock:false,text:'',overrides:{color:col,arrowColor:col}})));}
+  const sf=(S.break||S.retest||{}).safety;
+  if(sf){const t0=sf.from?Math.floor(sf.from[0]/1000):e-86400*20;
+    n.push(await track(ch.createMultipointShape([{time:t0,price:sf.from?sf.from[1]:sf.price},{time:e,price:sf.price}],{shape:'trend_line',lock:false,text:'خط الأمان '+sf.price.toFixed(2),
+      overrides:{linecolor:C.stop,linewidth:2,linestyle:2,showLabel:true,textcolor:C.stop,fontsize:11,extendRight:false}})));}
+  return n.length;
+}
+window.EGXD={draw,drawTrend,clear,version:'2'};
 return 'EGXD ready';
 })()
